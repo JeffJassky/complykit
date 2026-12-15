@@ -428,6 +428,16 @@ describe('the CLI child\'s environment', () => {
     for (const secret of ['WORKER_SECRET', 'SPACES_KEY', 'SPACES_SECRET', 'SPACES_ENDPOINT', 'FLY_API_TOKEN', 'ANTHROPIC_API_KEY']) expect(names).not.toContain(secret);
     for (const keep of ['PATH', 'COMPLYKIT_BROWSER_CHANNEL', 'COMPLYKIT_KB_DIR']) expect(names).toContain(keep);
   });
+
+  it('gets a storefront password in its environment, never its arguments', async () => {
+    const blobDir = tempDir();
+    const w = await startWorker({ blobDir });
+    await post(w, '/internal/consent', { jobId: 'e2', url: 'https://site.example.com/', quick: false, runs: 1, storefrontPassword: 'pre-launch-42', publish: { prefix: 'jobs/e2/consent/' } }).expect(202);
+    expect(await settled(w, 'e2')).toEqual({ state: 'done' });
+    expect(readJson<string[]>(path.join(blobDir, 'jobs', 'e2', 'consent', 'env-seen.json'))).toContain('COMPLYKIT_STOREFRONT_PASSWORD');
+    expect(JSON.stringify(readJson<string[]>(path.join(blobDir, 'jobs', 'e2', 'consent', 'argv.json')))).not.toContain('pre-launch-42');
+    await post(w, '/internal/collect', { jobId: 'e3', url: 'https://site.example.com/', locationId: 'de', quick: false, runs: 1, storefrontPassword: '' }).expect(400);
+  });
 });
 
 describe('validation', () => {

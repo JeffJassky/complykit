@@ -263,6 +263,8 @@ export interface ConsentScanOptions {
    * the rewritten copy, not the live site, and the record says so.
    */
   localCopy?: LocalCopy;
+  /** A password-protected Shopify storefront's password: every visit starts logged in. Never recorded. */
+  storefrontPassword?: string;
   /** Tests only: stub geolocation + map fake hosts. */
   geoSources?: import('./collect/browser/evaluation/location.js').GeoSource[];
   launchArgs?: string[];
@@ -338,6 +340,7 @@ async function collect(opts: ConsentScanOptions, live: boolean): Promise<import(
     scenarioTimeoutMs: opts.scenarioTimeoutMs,
     throttledBudgetFactor: opts.throttledBudgetFactor,
     localCopy: opts.localCopy,
+    storefrontPassword: opts.storefrontPassword,
     geoSources: opts.geoSources,
     launchArgs: opts.launchArgs,
     bannerWaitMs: opts.bannerWaitMs,

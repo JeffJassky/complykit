@@ -91,6 +91,8 @@ type Cleanup = () => Promise<void>;
 export class Runner {
   private readonly queue: string[] = [];
   private readonly active = new Map<string, Active>();
+  /** Storefront passwords by job id (CreateBatchRequest.storefrontPassword): memory only, dropped when the job settles. */
+  private readonly storefrontPasswords = new Map<string, string>();
   private accepting = true;
 
   constructor(
@@ -138,6 +140,17 @@ export class Runner {
   }
   isBusy(): boolean {
     return this.active.size > 0 || this.queue.length > 0;
+  }
+
+  /** Remember a job's storefront password until it settles (see storefrontPasswords). */
+  setStorefrontPassword(id: string, password: string): void {
+    this.storefrontPasswords.set(id, password);
+  }
+
+  /** The storefront password for a job, as a spread for worker request bodies. */
+  private storefrontFor(id: string): { storefrontPassword?: string } {
+    const pw = this.storefrontPasswords.get(id);
+    return pw ? { storefrontPassword: pw } : {};
   }
 
   enqueue(id: string): void {
@@ -257,6 +270,7 @@ export class Runner {
       this.active.set(id, a);
       a.finished = this.run(a).finally(() => {
         this.active.delete(id);
+        this.storefrontPasswords.delete(id);
         this.onSettled(job);
         this.pump();
       });
@@ -377,6 +391,7 @@ export class Runner {
       ...(site.workspace ? { workspace: site.workspace } : {}),
       ...(site.previous ? { previous: site.previous } : {}),
       ...(kb ? { kb } : {}),
+      ...this.storefrontFor(job.id),
       publish: { prefix: `jobs/${job.id}/consent/` },
     };
     tail.start();
@@ -651,7 +666,7 @@ export class Runner {
       handle = await this.fleet.acquire(law.flyRegion);
       this.held.set(handle, new Set());
       check();
-      const body: CollectRequest = { jobId: workerJob, url: job.url, locationId: law.locationId, quick: job.quick, runs: consentRunsFor(job, this.config) };
+      const body: CollectRequest = { jobId: workerJob, url: job.url, locationId: law.locationId, quick: job.quick, runs: consentRunsFor(job, this.config), ...this.storefrontFor(job.id) };
       await this.postJob(a, handle, 'collect', body);
       posted = true;
       this.held.get(handle)?.add(workerJob);
@@ -1010,7 +1025,8 @@ export class Runner {
       // detached → its own process group, so a kill reaches Chromium too.
       // COMPLYKIT_KB_DIR: consent recognizes the confirmed entries and feeds
       // its unrecognized parties into the same queue the KB routes manage.
-      const env = { ...process.env, COMPLYKIT_KB_DIR: this.config.kbDir };
+      const pw = this.storefrontPasswords.get(job.id);
+      const env = { ...process.env, COMPLYKIT_KB_DIR: this.config.kbDir, ...(pw ? { COMPLYKIT_STOREFRONT_PASSWORD: pw } : {}) };
       const child = spawn(process.execPath, [this.config.cliPath, ...args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
       a.children.add(child);
       const lines = (stream: NodeJS.ReadableStream, tag: string, keep?: string[]) => {

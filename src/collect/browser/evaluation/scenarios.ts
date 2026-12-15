@@ -45,6 +45,7 @@ import { watchMarkup } from './markup.js';
 import { readFirstLayer, readSecondLayer, readAfterChoice } from './banner-design.js';
 import { readComplykit, complykitRunning, complykitWithdraw } from './complykit.js';
 import { installLocalCopy, type LocalCopy } from './local-copy.js';
+import { unlockStorefront } from './storefront.js';
 import { StepTimer, step, topSteps, pathOf, formatSeconds } from './steps.js';
 import { BANNER_DESIGN_LABEL, BANNER_SECOND_LAYER_LABEL, BANNER_AFTER_CHOICE_LABEL } from '../../../record/index.js';
 
@@ -83,6 +84,8 @@ export interface ScenarioInput {
   throttle?: boolean;
   /** Local-copy mode: the site's documents are rewritten in this context (local-copy.ts). */
   localCopy?: LocalCopy;
+  /** A password-protected Shopify storefront: the visit starts logged in (storefront.ts). Never recorded. */
+  storefrontPassword?: string;
   trace?: (line: string) => void;
 }
 
@@ -527,6 +530,7 @@ async function runTimedScenario(input: ScenarioInput, timer: StepTimer, trace: (
     });
     // Local copy first: the rewritten documents are what every watcher below sees.
     if (input.localCopy) await installLocalCopy(context, input.localCopy);
+    if (input.storefrontPassword) await unlockStorefront(browser, context, input.targetUrl, input.storefrontPassword);
     const cap = await startCapture(context);
     const markupWatch = watchMarkup(context);
     const driver = new AutoconsentDriver();

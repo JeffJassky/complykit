@@ -47,6 +47,8 @@ export interface CollectRequest {
   quick: boolean;
   /** 1–5 visits per scenario. */
   runs: number;
+  /** A password-protected Shopify storefront's password (CreateBatchRequest). Passed to the CLI in its environment only. */
+  storefrontPassword?: string;
 }
 
 /** Where a job-style route puts its output. */
@@ -82,6 +84,8 @@ export interface ConsentRequest {
   previous?: string;
   /** As in MergeRequest. */
   kb?: string;
+  /** As in CollectRequest. */
+  storefrontPassword?: string;
   publish: Publish;
 }
 
