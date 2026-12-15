@@ -4,7 +4,7 @@ import type { Browser, BrowserContext } from 'playwright';
  * A password-protected Shopify storefront (pre-launch) sends every visitor to /password. With the
  * owner's storefront password the scanner logs in first, in a throwaway context that records nothing
  * (so the password never reaches a HAR or the evidence), and copies the session cookies Shopify sets
- * (storefront_digest and friends) into the visit's context. The visit then starts as a visitor who
+ * (storefront_digest on older stores, _shopify_essential now) into the visit's context. The visit then starts as a visitor who
  * already typed the password: every other cookie and request is the site's own.
  */
 export async function storefrontCookies(browser: Browser, targetUrl: string, password: string, timeoutMs = 30000): Promise<Awaited<ReturnType<BrowserContext['cookies']>>> {
@@ -18,9 +18,11 @@ export async function storefrontCookies(browser: Browser, targetUrl: string, pas
     });
     const landed = new URL(res.url());
     if (landed.pathname.replace(/\/+$/, '') === '/password') throw new Error('the storefront password was not accepted');
-    const cookies = await tmp.cookies(origin);
-    if (!cookies.some((c) => c.name === 'storefront_digest')) throw new Error('Shopify set no storefront_digest cookie after the password');
-    return cookies;
+    // Shopify keeps the unlock in a session cookie (storefront_digest on older stores, _shopify_essential now):
+    // check that the store's home page no longer sends this session to /password, whatever the cookie is called.
+    const home = await tmp.request.get(`${origin}/`, { timeout: timeoutMs, maxRedirects: 5 });
+    if (new URL(home.url()).pathname.replace(/\/+$/, '') === '/password') throw new Error('the storefront still asks for its password after logging in');
+    return await tmp.cookies(origin);
   } finally {
     await tmp.close().catch(() => undefined);
   }

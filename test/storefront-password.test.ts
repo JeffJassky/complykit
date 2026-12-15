@@ -14,17 +14,17 @@ const chromiumAvailable = (() => {
 })();
 const suite = chromiumAvailable || process.env.COMPLYKIT_BROWSER_CHANNEL ? describe : describe.skip;
 
-/** A Shopify-like storefront: everything redirects to /password until the storefront_digest cookie is set. */
+/** A Shopify-like storefront: everything redirects to /password until the unlock cookie (as Shopify sets it today) is present. */
 function storefront(password: string): http.Server {
   return http.createServer((req, res) => {
-    const unlocked = /(?:^|;\s*)storefront_digest=ok/.test(req.headers.cookie ?? '');
+    const unlocked = /(?:^|;\s*)_shopify_essential=ok/.test(req.headers.cookie ?? '');
     if (req.url === '/password' && req.method === 'POST') {
       let body = '';
       req.on('data', (c) => (body += c));
       req.on('end', () => {
         const form = new URLSearchParams(body);
         if (form.get('form_type') === 'storefront_password' && form.get('password') === password) {
-          res.writeHead(302, { location: '/', 'set-cookie': 'storefront_digest=ok; Path=/; HttpOnly' });
+          res.writeHead(302, { location: '/', 'set-cookie': '_shopify_essential=ok; Path=/; HttpOnly' });
         } else res.writeHead(302, { location: '/password' });
         res.end();
       });
