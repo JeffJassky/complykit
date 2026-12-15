@@ -103,6 +103,8 @@ export interface ConsentEvaluationOptions {
   runs?: number;
   /** Local-copy mode: rewrite the site's documents and named resources in this browser (local-copy.ts). */
   localCopy?: LocalCopy;
+  /** A password-protected Shopify storefront's password: every visit starts logged in (storefront.ts). */
+  storefrontPassword?: string;
   policy: EvaluationPolicy;
   trace?: (line: string) => void;
   onEvent?: (e: EvaluationEvent) => void;
@@ -314,6 +316,7 @@ export async function collectConsentEvaluation(opts: ConsentEvaluationOptions): 
             run: totalRuns > 1 ? runNo : undefined,
             throttle: runNo > 1,
             localCopy: opts.localCopy,
+            storefrontPassword: opts.storefrontPassword,
             trace,
           });
         };

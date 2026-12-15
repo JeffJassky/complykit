@@ -377,11 +377,19 @@ export async function createApp(config: ServiceConfig, runnerOptions: RunnerOpti
       res.status(400).json({ error: lawsIn.error });
       return;
     }
+    const pw = body.storefrontPassword;
+    if (pw !== undefined && (typeof pw !== 'string' || !pw || pw.length > 200)) {
+      res.status(400).json({ error: '`storefrontPassword` must be a non-empty string of at most 200 characters' });
+      return;
+    }
     const batchId = newId();
     const quick = body.quick === true;
     const slowRepeat = body.slowRepeat === true;
     const jobs = urls.map((url) => store.create({ batchId, url, checks, quick, slowRepeat, laws: lawsIn.laws, authorizedAt: lawsIn.authorizedAt }));
-    for (const job of jobs) runner.enqueue(job.id);
+    for (const job of jobs) {
+      if (pw && checks.includes('consent')) runner.setStorefrontPassword(job.id, pw);
+      runner.enqueue(job.id);
+    }
     const out: CreateBatchResponse = { batchId, jobs: jobs.map(toSummary), rejected };
     res.status(201).json(out);
   });

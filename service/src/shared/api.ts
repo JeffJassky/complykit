@@ -25,6 +25,9 @@ export interface CreateBatchRequest {
   laws?: LawId[];
   /** "I am authorized to scan this site." Required with `laws`; the server stamps the time on the job. */
   authorized?: boolean;
+  /** Consent only: a password-protected Shopify storefront's password, so the scan visits the store, not its password
+   *  page. Kept in the server's memory for the scan only: never stored on the job, logged or returned. */
+  storefrontPassword?: string;
 }
 
 export interface CreateBatchResponse {

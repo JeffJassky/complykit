@@ -168,7 +168,20 @@ function parseCollect(b: unknown): CollectRequest {
   if (o.quick !== undefined && typeof o.quick !== 'boolean') throw new BadRequest('quick must be a boolean');
   if (o.slowRepeat !== undefined && typeof o.slowRepeat !== 'boolean') throw new BadRequest('slowRepeat must be a boolean');
   // slowRepeat is accepted for the primary's convenience; `runs` already says how many visits.
-  return { jobId, url, locationId: o.locationId, quick: o.quick === true, runs };
+  return { jobId, url, locationId: o.locationId, quick: o.quick === true, runs, ...parseStorefrontPassword(o) };
+}
+
+/** Optional: a non-empty string of at most 200 characters. */
+function parseStorefrontPassword(o: Record<string, unknown>): { storefrontPassword?: string } {
+  const v = o.storefrontPassword;
+  if (v === undefined) return {};
+  if (typeof v !== 'string' || !v || v.length > 200) throw new BadRequest('storefrontPassword must be a non-empty string of at most 200 characters');
+  return { storefrontPassword: v };
+}
+
+/** The CLI env entry for a storefront password (never an argument: arguments show in the job log and process list). */
+function storefrontEnv(pw: string | undefined): Record<string, string> {
+  return pw ? { COMPLYKIT_STOREFRONT_PASSWORD: pw } : {};
 }
 
 function parseRuns(v: unknown): number {
@@ -272,7 +285,7 @@ function parseConsent(b: unknown): ConsentRequest {
   const o = asObject(b);
   if (o.quick !== undefined && typeof o.quick !== 'boolean') throw new BadRequest('quick must be a boolean');
   const jobId = parseJobId(o);
-  return { jobId, url: parseHttpUrl(o.url, 'url'), quick: o.quick === true, runs: parseRuns(o.runs), ...parseSiteInputs(o), publish: parsePublish(o, jobId, 'consent') };
+  return { jobId, url: parseHttpUrl(o.url, 'url'), quick: o.quick === true, runs: parseRuns(o.runs), ...parseSiteInputs(o), ...parseStorefrontPassword(o), publish: parsePublish(o, jobId, 'consent') };
 }
 
 function parseAccessibility(b: unknown): AccessibilityRequest {
@@ -446,7 +459,7 @@ export function createWorkerApp(config: WorkerConfig): WorkerService {
   function collectJob(b: CollectRequest): Promise<WorkerJob> {
     return startJob('collect', b.jobId, 'collected', async (job) => {
       const args = ['consent', '--collect-only', '--url', b.url, '--locations', b.locationId, '--cwd', job.dir, '--events', eventsFile(job), '--quiet', '--runs', String(b.runs), ...(b.quick ? ['--quick'] : [])];
-      const res = await runCli(job, args, job.dir);
+      const res = await runCli(job, args, job.dir, childEnv(storefrontEnv(b.storefrontPassword)));
       checkpoint(job);
       if (res.code !== 0) throw new Error(withTail(job, `consent collect exited with ${exitText(res.code, res.signal)}`));
       const runDir = await singleRunDir(job.dir);
@@ -504,7 +517,7 @@ export function createWorkerApp(config: WorkerConfig): WorkerService {
   function consentJob(b: ConsentRequest): Promise<WorkerJob> {
     return startJob('consent', b.jobId, 'done', async (job) => {
       const site = await siteArgs(job, b);
-      const env = await kbEnv(job, b.kb);
+      const env = { ...(await kbEnv(job, b.kb)), ...storefrontEnv(b.storefrontPassword) };
       const args = ['consent', '--url', b.url, '--cwd', job.dir, '--events', eventsFile(job), ...quiet(), '--runs', String(b.runs), ...(b.quick ? ['--quick'] : []), ...site];
       await runConsentCli(job, args, 'consent', env);
       await publish(job, b.publish.prefix);

@@ -184,7 +184,7 @@ async function mergeRuns() {
 async function consent() {
   if (opts['collect-only']) return collectOnly();
   if (opts.merge !== undefined) return mergeRuns();
-  fs.writeFileSync(path.join(cwd, 'env.json'), JSON.stringify({ COMPLYKIT_KB_DIR: process.env.COMPLYKIT_KB_DIR ?? null }));
+  fs.writeFileSync(path.join(cwd, 'env.json'), JSON.stringify({ COMPLYKIT_KB_DIR: process.env.COMPLYKIT_KB_DIR ?? null, COMPLYKIT_STOREFRONT_PASSWORD: process.env.COMPLYKIT_STOREFRONT_PASSWORD ?? null }));
   const ws = opts.workspace ? JSON.parse(fs.readFileSync(opts.workspace, 'utf8')) : { entries: {} };
   const widget = /(^|\.)widget\./.test(host);
   const ownerDir = path.join(cwd, '.comply', 'runs', runId);

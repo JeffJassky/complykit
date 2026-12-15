@@ -365,6 +365,8 @@ export async function cmdConsent(argv: string[], loadConfig: LoadConfig): Promis
     runs,
     workspace,
     localCopy,
+    // A password-protected Shopify storefront: read from the environment so it never shows in a process list or a log.
+    storefrontPassword: process.env.COMPLYKIT_STOREFRONT_PASSWORD || undefined,
     // Extra Chromium flags (e.g. --host-resolver-rules for a fixture site), as verify-change takes them.
     launchArgs: process.env.COMPLYKIT_BROWSER_ARGS ? process.env.COMPLYKIT_BROWSER_ARGS.split(/\s+(?=--)/) : undefined,
     trace,

@@ -630,7 +630,7 @@ const BASE_ENTRIES: KnowledgeEntryInput[] = [
     owner: 'Shopify Inc.',
     match: { hosts: ['shopify.com'] },
     categories: ['necessary'],
-    stores: [{ name: '^(_shopify_essential|_shop_app_essential|_tracking_consent|_cmp_a|cart|cart_sig|cart_ts|cart_ver|cart_currency|secure_customer_sig|localization|_secure_session_id|keep_alive|_shopify_country|_storefront_u|checkout_session_token.*)$', kind: 'cookie' }],
+    stores: [{ name: '^(_shopify_essential|_shop_app_essential|_tracking_consent|_cmp_a|cart|cart_sig|cart_ts|cart_ver|cart_currency|secure_customer_sig|localization|_secure_session_id|keep_alive|_shopify_country|_storefront_u|storefront_digest|checkout_session_token.*)$', kind: 'cookie' }],
     sources: ['https://www.shopify.com/legal/cookies'],
   }),
   seed({
