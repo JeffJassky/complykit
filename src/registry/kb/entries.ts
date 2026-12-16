@@ -203,7 +203,8 @@ const BASE_ENTRIES: KnowledgeEntryInput[] = [
     categories: ['session-recording', 'analytics'],
     sends: ['page-address', 'browser-id', 'interactions'],
     // _clck/_clsk on the site; CLID, MR, SM, ANONCHK on clarity.ms / bing.com (Clarity's collection).
-    stores: [{ name: '^_cl(ck|sk)$', kind: 'cookie', lifetimeDays: 365 }, { name: '^(CLID|MR|SM|ANONCHK|_cltk)$', kind: 'cookie', lifetimeDays: 365 }],
+    // _cltk is also kept in sessionStorage (seen on Shopify stores, 2026-12): listed so a withdrawal clears it.
+    stores: [{ name: '^_cl(ck|sk)$', kind: 'cookie', lifetimeDays: 365 }, { name: '^(CLID|MR|SM|ANONCHK|_cltk)$', kind: 'cookie', lifetimeDays: 365 }, { name: '^_cltk$', kind: 'session' }],
     consentApi: "clarity('consentv2', {ad_Storage, analytics_Storage})",
     sources: ['https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-consent-api-v2', 'https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-list'],
   }),
@@ -609,7 +610,9 @@ const BASE_ENTRIES: KnowledgeEntryInput[] = [
     id: 'shopify.cdn',
     vendor: 'Shopify CDN',
     owner: 'Shopify Inc.',
-    match: { hosts: ['cdn.shopify.com', 'shopifycdn.net', 'shopifycloud.com'] },
+    // shopifycdn.com: Shopify's asset hosts (shopify-assets.shopifycdn.com serves the Shop Pay / Sign in
+    // with Shop frames, sandbox.shopifycdn.com the web-pixel sandbox).
+    match: { hosts: ['cdn.shopify.com', 'shopifycdn.net', 'shopifycdn.com', 'shopifycloud.com'] },
     categories: ['cdn'],
     sources: ['https://www.shopify.com/legal/cookies'],
   }),
@@ -620,6 +623,17 @@ const BASE_ENTRIES: KnowledgeEntryInput[] = [
     match: { hosts: ['shop.app', 'shopify.com'] },
     categories: ['payments'],
     sources: ['https://www.shopify.com/legal/cookies'],
+  }),
+  seed({
+    id: 'shopify.forms',
+    vendor: 'Shopify Forms',
+    owner: 'Shopify Inc.',
+    // Shopify's own signup/popup forms app: its theme extension fetches the store's form definitions
+    // from forms.shopifyapps.com, and keeps popup frequency counters in localStorage.
+    match: { hosts: ['forms.shopifyapps.com'] },
+    categories: ['functional'],
+    stores: [{ name: '^forms_(session_id|session_expires_at|previous_session_id|visit_count)$', kind: 'local' }],
+    sources: ['https://apps.shopify.com/shopify-forms', 'https://help.shopify.com/en/manual/promoting-marketing/create-marketing/customer-forms'],
   }),
   // Cookie-name entries: platform cookies a site sets on its own domain, so no
   // outside tool's category is there to inherit. Listed after the host entries
