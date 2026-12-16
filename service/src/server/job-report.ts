@@ -111,14 +111,30 @@ export async function readOwnerReport(job: JobDetail, files: JobFiles, rel: stri
  * not hold the list back; their status carries over by task id. (2026-10-10: a
  * failed check on a since-dropped task kept a clean site's nine stale to-dos.)
  */
-export function shouldGenerate(ws: SiteWorkspace, runId: string): boolean {
+export function shouldGenerate(ws: SiteWorkspace, runId: string, jobUrl?: string): boolean {
+  // A Shopify theme preview (`?preview_theme_id=`) scans an unpublished theme on the live domain. Its
+  // config must not replace one made from the published site, which visitors are served right now
+  // (2026-12-16: a draft-theme scan dropped Walrus's Klaviyo and Gorgias rules from the live config).
+  if (jobUrl && isShopifyThemePreview(jobUrl) && ws.config && ws.config.runId !== runId) {
+    const from = ws.runs.find((r) => r.id === ws.config?.runId)?.url;
+    if (!from || !isShopifyThemePreview(from)) return false;
+  }
   const tasks = mergeTaskStatus(storedTasks(ws), ws);
   if (!tasks.length) return true;
   if (ws.config?.runId === runId) return true;
   return !tasks.some((t) => t.kind === 'install' && (t.status === 'verified' || t.status === 'done-unverified'));
 }
 
-type AutoState = { status: 'preparing' } | { status: 'error'; error: string };
+/** A Shopify theme preview link: the scan saw an unpublished theme, not what the site's visitors get. */
+export function isShopifyThemePreview(url: string): boolean {
+  try {
+    return new URL(url).searchParams.has('preview_theme_id');
+  } catch {
+    return false;
+  }
+}
+
+type AutoState ={ status: 'preparing' } | { status: 'error'; error: string };
 
 /** Makes the to-do list when a consent scan finishes (config + checklist + re-rendered report). */
 export class ChecklistMaker {
@@ -138,7 +154,7 @@ export class ChecklistMaker {
     this.states.set(job.id, { status: 'preparing' });
     const p = (async () => {
       const ws = await this.deps.workspaces.get(this.deps.workspaces.domain(new URL(job.url).hostname));
-      await rerenderJob(job, { generate: shouldGenerate(ws, runId), by: 'complykit' }, this.deps);
+      await rerenderJob(job, { generate: shouldGenerate(ws, runId, job.url), by: 'complykit' }, this.deps);
     })()
       .then(() => this.states.delete(job.id))
       .catch((err: unknown) => {

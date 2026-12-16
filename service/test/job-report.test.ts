@@ -133,4 +133,13 @@ describe('shouldGenerate (the automatic to-do list)', () => {
     expect(shouldGenerate(ws({ 'task:change:install': { value: { status: 'failed' }, at: 'x' } }, [install, task('a')]), 'run-new')).toBe(true);
     expect(shouldGenerate(ws({}, [install, task('a')]), 'run-new')).toBe(true);
   });
+  it('a theme preview scan does not replace a config made from the published site', () => {
+    const preview = 'https://www.shop.test/?preview_theme_id=123';
+    const withRun = (url: string): SiteWorkspace => ({ ...ws({}, [task('a')], 'run-old'), runs: [{ id: 'run-old', at: '2026-10-07T00:00:00Z', url }] });
+    expect(shouldGenerate(withRun('https://shop.test/'), 'run-new', preview)).toBe(false);
+    expect(shouldGenerate(ws({}, [task('a')], 'run-old'), 'run-new', preview)).toBe(false); // the config's run is unknown: keep it
+    expect(shouldGenerate(withRun('https://shop.test/?preview_theme_id=9'), 'run-new', preview)).toBe(true); // made from a preview: a newer preview replaces it
+    expect(shouldGenerate(ws({}, undefined), 'run-new', preview)).toBe(true); // nothing stored yet
+    expect(shouldGenerate(withRun('https://shop.test/'), 'run-new', 'https://shop.test/')).toBe(true); // a published-site scan still does
+  });
 });
