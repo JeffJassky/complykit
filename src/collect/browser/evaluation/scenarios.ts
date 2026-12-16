@@ -45,7 +45,7 @@ import { watchMarkup } from './markup.js';
 import { readFirstLayer, readSecondLayer, readAfterChoice } from './banner-design.js';
 import { readComplykit, complykitRunning, complykitWithdraw } from './complykit.js';
 import { installLocalCopy, type LocalCopy } from './local-copy.js';
-import { unlockStorefront } from './storefront.js';
+import { hidePreviewBar, isShopifyThemePreview, unlockStorefront } from './storefront.js';
 import { StepTimer, step, topSteps, pathOf, formatSeconds } from './steps.js';
 import { BANNER_DESIGN_LABEL, BANNER_SECOND_LAYER_LABEL, BANNER_AFTER_CHOICE_LABEL } from '../../../record/index.js';
 
@@ -531,6 +531,8 @@ async function runTimedScenario(input: ScenarioInput, timer: StepTimer, trace: (
     // Local copy first: the rewritten documents are what every watcher below sees.
     if (input.localCopy) await installLocalCopy(context, input.localCopy);
     if (input.storefrontPassword) await unlockStorefront(browser, context, input.targetUrl, input.storefrontPassword);
+    // An unpublished theme scanned by its preview link: Shopify's preview bar is admin chrome over the banner.
+    if (isShopifyThemePreview(input.targetUrl)) await hidePreviewBar(context);
     const cap = await startCapture(context);
     const markupWatch = watchMarkup(context);
     const driver = new AutoconsentDriver();
