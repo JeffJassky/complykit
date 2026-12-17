@@ -38,6 +38,8 @@ import { DIST, launchBrowser, startFixtureServer, type FixtureServer } from './h
 //   - A config category the banner's map cannot reach is recorded as false (the banner never asked); the
 //     live state keeps its default. Its default never makes two answers differ.
 //   - Another tab writing a snapshot never resets this tab to defaults (its own banner stays the answer).
+//   - Until the banner first reports on a page, a category the stored snapshot records as denied stays denied,
+//     even where the region default allows it; the snapshot only narrows (a stored grant never releases early).
 //   - Full mode records carry no `source`.
 
 const EXAMPLE = path.join(__dirname, '..', '..', 'test', 'fixtures', 'consent-config', 'example.json');
@@ -415,6 +417,42 @@ window.__cm=function(u){localStorage.setItem('__fakeCm',JSON.stringify(u));gtag(
     await settle(o.page, 1000);
     expect((await snapshot(o)).id).toBe(c.id);
     expect(o.posts).toHaveLength(1);
+    await o.ctx.close();
+  });
+
+  it('before the banner reports on a later page, a denial in the stored proof holds even where the region default allows', async () => {
+    // Texas on Shopify: Decline was recorded, but on the next page the opt-out default released the tag before the banner's API was ready.
+    const cfg = companionConfig('shopify', { regimeSource: { kind: 'fixed', regime: 'opt-out' } });
+    const HELD = `<script type="text/plain" data-category="advertising">window.__ad=(window.__ad||0)+1</script>`;
+    const declined = { analytics: 'yes', marketing: 'no', preferences: 'yes', sale_of_data: 'yes' };
+    const o = await open(cfg, SHOPIFY(declined) + HELD);
+    const c = await snapshot(o);
+    expect(c.categories).toMatchObject({ analytics: true, advertising: false });
+    // The banner's API now arrives 1.5 s after the page starts.
+    const late = SHOPIFY(declined).replace('<script>(function(){', '<script>setTimeout(function(){').replace('})();</script>', '},1500);</script>');
+    o.holder.banner = late + HELD;
+    await o.page.goto(`${server.origin}/proof-page`);
+    await settle(o.page, 300);
+    expect(await o.page.evaluate(() => (window as any).Shopify)).toBeUndefined();
+    expect(await get(o.page)).toMatchObject({ status: 'unset', categories: { analytics: true, advertising: false } });
+    expect(await o.page.evaluate(() => (window as any).__ad)).toBeUndefined();
+    await settle(o.page, 2000);
+    expect(await o.page.evaluate(() => (window as any).__ad)).toBeUndefined();
+    expect((await snapshot(o)).id).toBe(c.id);
+    expect(o.posts).toHaveLength(1);
+    await o.ctx.close();
+  });
+
+  it('the stored proof only narrows: a grant in it does not release a category the region default holds before the banner reports', async () => {
+    const cfg = companionConfig('shopify');
+    const o = await open(cfg, SHOPIFY(ALL_YES));
+    expect((await snapshot(o)).categories).toMatchObject({ analytics: true, advertising: true });
+    o.holder.banner = SHOPIFY(ALL_YES).replace('<script>(function(){', '<script>setTimeout(function(){').replace('})();</script>', '},1500);</script>');
+    await o.page.goto(`${server.origin}/proof-page`);
+    await settle(o.page, 300);
+    expect(await get(o.page)).toMatchObject({ status: 'unset', categories: { analytics: false, advertising: false } });
+    await settle(o.page, 2000);
+    expect(await get(o.page)).toMatchObject({ status: 'chosen', categories: { analytics: true, advertising: true } });
     await o.ctx.close();
   });
 
