@@ -349,18 +349,13 @@ export function createStore(config: ConsentToolConfig, regime: Regime, opts: Sto
   // Add-on mode, until the banner first reports: a category the stored proof records as denied stays denied. The defaults
   // alone would release it on every page load in an opt-out regime (Texas: Clarity ran again after Decline) before the
   // banner's API is ready; the proof only ever narrows, and the banner's first report replaces it.
-  let proofDenied: Set<string> | undefined;
-  const narrow = (cats: Record<string, boolean>): Record<string, boolean> => {
-    if (proofDenied) for (const id of proofDenied) if (id in cats && !isNecessaryCategory(id)) cats[id] = false;
-    return cats;
-  };
+  let proof: Record<string, boolean> | undefined;
 
   /** Decide the state from what is stored. Add-on mode starts with the defaults (the banner has not spoken yet), narrowed by a stored proof's denials. */
   const load = (): ConsentState => {
     if (!persist) {
-      const proof = read();
-      if (typeof proof !== 'string') proofDenied = new Set(ids.filter((id) => proof.categories[id] === false));
-      return mk({ status: 'unset', categories: narrow(defaults()), reason: 'none' });
+      proof = (read() as StoredConsent).categories; // a reason string has none
+      return refresh();
     }
     const stored = read();
     if (typeof stored === 'string') return unset(stored);
@@ -373,8 +368,8 @@ export function createStore(config: ConsentToolConfig, regime: Regime, opts: Sto
   // Before an answer (or before any banner state) a category the banner reported keeps its value; the rest take the current defaults.
   let followed: Record<string, boolean> | undefined;
   const overlay = (): Record<string, boolean> => {
-    const out = followed ? defaults() : narrow(defaults());
-    for (const id of ids) if (followed && id in followed) out[id] = isNecessaryCategory(id) || followed[id] === true;
+    const out = defaults();
+    for (const id of ids) out[id] = followed ? (id in followed ? isNecessaryCategory(id) || followed[id] === true : out[id]) : out[id] && proof?.[id] !== false;
     return out;
   };
   const refresh = (): ConsentState => (persist ? unset(current.reason ?? 'none') : mk({ status: 'unset', categories: overlay(), reason: 'none' }));
